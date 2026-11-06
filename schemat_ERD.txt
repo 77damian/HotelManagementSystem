@@ -1,0 +1,70 @@
+Table typ_pokoju {
+  id_typu serial [pk]
+  nazwa varchar(30) [not null]
+  max_osob int [not null]
+}
+
+Table gosc {
+  id_goscia serial [pk]
+  imie varchar(50) [not null]
+  nazwisko varchar(50) [not null]
+  email varchar(100) [unique]
+  telefon varchar(20)
+}
+
+Table pokoj {
+  id_pokoju serial [pk]
+  numer_pokoju varchar(10) [not null, unique]
+  id_typu int [not null]
+  cena_za_dobe numeric(7,2) [not null]
+  status varchar(15) [not null, default: 'DOSTĘPNY']
+}
+
+Table rezerwacja {
+  id_rezerwacji serial [pk]
+  id_pokoju int [not null]
+  data_od date [not null]
+  data_do date [not null]
+  status varchar(20) [not null]
+  wartosc numeric(10,2) [not null]
+}
+
+Table rezerwacja_gosc {
+  id_rezerwacji int [not null]
+  id_goscia int [not null]
+
+  indexes {
+    (id_rezerwacji, id_goscia) [pk]
+  }
+}
+
+Table usluga {
+  id_uslugi serial [pk]
+  nazwa_uslugi varchar(50) [not null]
+  cena numeric(7,2) [not null]
+}
+
+Table rezerwacja_usluga {
+  id_rezerwacji int [not null]
+  id_uslugi int [not null]
+
+  indexes {
+    (id_rezerwacji, id_uslugi) [pk]
+  }
+}
+
+Table rachunek {
+  id_rachunku serial [pk]
+  id_rezerwacji int [not null, unique]
+  kwota_calkowita numeric(10,2) [not null]
+  status_platnosci varchar(20) [not null]
+}
+
+
+Ref: pokoj.id_typu > typ_pokoju.id_typu
+Ref: rezerwacja.id_pokoju > pokoj.id_pokoju
+Ref: rezerwacja_gosc.id_rezerwacji > rezerwacja.id_rezerwacji
+Ref: rezerwacja_gosc.id_goscia > gosc.id_goscia
+Ref: rezerwacja_usluga.id_rezerwacji > rezerwacja.id_rezerwacji
+Ref: rezerwacja_usluga.id_uslugi > usluga.id_uslugi
+Ref: rachunek.id_rezerwacji - rezerwacja.id_rezerwacji

@@ -1,0 +1,31 @@
+Rola klient:
+M Jako klient chcę zarezerwować pokój na wybrany termin, aby mieć zapewniony nocleg.
+M Jako klient chcę przeglądać dostępne pokoje według standardu i ceny, aby wybrać najlepszą ofertę.
+W Jako klient chcę dokonać płatności online za rezerwację, aby ją sfinalizować.
+C Jako klient chcę zamówić dodatkową usługę, aby poprawić pobyt.
+S Jako klient chcę anulować rezerwację, aby odzyskać środki.
+M Jako klient chcę edytować swoje dane osobowe, aby były aktualne.
+
+Rola: Pracownik recepcji
+M Jako pracownik recepcji chcę zameldować klienta w systemie, aby wydać mu klucz do pokoju.
+M Jako pracownik recepcji chcę wymeldować klienta, aby rozliczyć pobyt i zamknąć rezerwację.
+C Jako pracownik recepcji chcę zarejestrować wpłatę zaliczki, aby wydać klientowi potwierdzenie płatności.
+C Jako pracownik recepcji chcę dodać nową usługę do rachunku klienta, aby prawidłowo go obciążyć.
+M Jako pracownik recepcji chcę wyszukać rezerwację po nazwisku klienta, aby szybko go obsłużyć.
+M Jako pracownik recepcji chcę zmienić status pokoju na „W naprawie”, aby zablokować możliwość jego rezerwacji w przypadku awarii.
+
+Rola: Kierownik hotelu
+C Jako kierownik hotelu chcę generować raport obłożenia pokoi w wybranym miesiącu, aby planować obsadę personelu.
+S Jako kierownik hotelu chcę zarządzać cennikiem pokoi i usług, aby dostosować ofertę.
+M Jako kierownik hotelu chcę dodawać nowe rodzaje pokoi i usługi do systemu, aby poszerzać ofertę.
+C Jako kierownik hotelu chcę przeglądać historię transakcji i przychodów, aby monitorować finanse.
+
+Must have:
+Jako klient chcę zarezerwować pokój na wybrany termin, aby mieć zapewniony nocleg.
+Jako klient chcę przeglądać dostępne pokoje według standardu i ceny, aby wybrać najlepszą ofertę.
+Jako klient chcę edytować swoje dane osobowe, aby były aktualne.
+Jako pracownik recepcji chcę zameldować klienta w systemie, aby wydać mu klucz do pokoju.
+Jako pracownik recepcji chcę wymeldować klienta, aby rozliczyć pobyt i zamknąć rezerwację.
+Jako pracownik recepcji chcę wyszukać rezerwację po nazwisku klienta, aby szybko go obsłużyć.
+Jako pracownik recepcji chcę zmienić status pokoju na „W naprawie”, aby zablokować możliwość jego rezerwacji w przypadku awarii.
+Jako kierownik hotelu chcę dodawać nowe rodzaje pokoi i usługi do systemu, aby poszerzać ofertę.
