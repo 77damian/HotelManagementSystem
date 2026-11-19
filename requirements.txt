@@ -1,0 +1,4 @@
+psycopg2-binary==2.9.9
+PyQt5==5.15.10
+pandas==2.2.2
+matplotlib==3.8.4

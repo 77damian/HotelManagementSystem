@@ -24,7 +24,7 @@ CREATE TABLE pokoj (
                      CHECK (status IN ('DOSTĘPNY','ZAJĘTY','W_NAPRAWIE'))
 );
 
--- 4. Rezerwacje (już bez id_gosci – relacja przechodzi przez tabelę łączącą)
+-- 4. Rezerwacje
 CREATE TABLE rezerwacja (
     id_rezerwacji SERIAL PRIMARY KEY,
     id_pokoju     INT NOT NULL REFERENCES pokoj(id_pokoju),
@@ -35,7 +35,7 @@ CREATE TABLE rezerwacja (
     CONSTRAINT check_okres CHECK (data_do > data_od)
 );
 
--- 5. Nowa tabela łącząca rezerwacja ↔ gość (relacja n-m)
+-- 5. Tabela łącząca rezerwacja ↔ gość (relacja n-m)
 CREATE TABLE rezerwacja_gosc (
     id_rezerwacji INT NOT NULL REFERENCES rezerwacja(id_rezerwacji) ON DELETE CASCADE,
     id_goscia     INT NOT NULL REFERENCES gosc(id_goscia) ON DELETE RESTRICT,

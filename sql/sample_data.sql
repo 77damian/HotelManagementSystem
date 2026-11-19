@@ -37,7 +37,7 @@ INSERT INTO usluga (nazwa_uslugi, cena) VALUES
 INSERT INTO rezerwacja_usluga (id_rezerwacji, id_uslugi) VALUES 
 (1, 1), -- Rezerwacja 1 dokupiła śniadanie
 (1, 2), -- Rezerwacja 1 dokupiła parking
-(2, 3); -- Rezerwacja 2 dokupiła masáž
+(2, 3); -- Rezerwacja 2 dokupiła masaż
 
 -- 8. Rachunki
 INSERT INTO rachunek (id_rezerwacji, kwota_calkowita, status_platnosci) VALUES 
