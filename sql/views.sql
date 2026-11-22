@@ -1,4 +1,4 @@
--- 1. Raport 1: Obłożenie pokoi wg kategorii i dynamicznego statusu (COUNT, SUM, CASE, GROUP BY)
+-- Raport 1: Obłożenie pokoi wg kategorii i statusu
 DROP VIEW IF EXISTS widok_oblozenie_pokoi;
 CREATE VIEW widok_oblozenie_pokoi AS
 SELECT 
@@ -33,7 +33,7 @@ LEFT JOIN pokoj p ON tp.id_typu = p.id_typu
 GROUP BY tp.id_typu, tp.nazwa, tp.max_osob;
 
 
--- 2. Raport 2: Przychody i rentowność typów pokoi (COUNT, SUM, AVG, GROUP BY, HAVING)
+-- Raport 2: Przychody i rentowność typów pokoi 
 DROP VIEW IF EXISTS widok_przychody_wg_typu_pokoju;
 CREATE VIEW widok_przychody_wg_typu_pokoju AS
 SELECT 
@@ -48,7 +48,7 @@ GROUP BY tp.id_typu, tp.nazwa
 HAVING COUNT(r.id_rezerwacji) >= 0;
 
 
--- 3. Raport 3: Zestawienie nieopłaconych rachunków (filtrowanie i złączenia JOIN)
+-- Raport 3: Zestawienie nieopłaconych rachunków 
 DROP VIEW IF EXISTS widok_nieoplacone_rachunki;
 CREATE VIEW widok_nieoplacone_rachunki AS
 SELECT 
@@ -64,7 +64,7 @@ JOIN pokoj p ON r.id_pokoju = p.id_pokoju
 WHERE rach.status_platnosci = 'NIEOPŁACONY';
 
 
--- 4. Raport 4: Popularność i obrót z usług dodatkowych (COUNT, SUM, GROUP BY, HAVING)
+-- Raport 4: Popularność i obrót z usług dodatkowych 
 DROP VIEW IF EXISTS widok_popularnosc_uslug;
 CREATE VIEW widok_popularnosc_uslug AS
 SELECT 

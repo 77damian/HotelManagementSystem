@@ -1,9 +1,4 @@
--- ==============================================================================
--- SYSTEM AUTORYZACJI I POZIOMY DOSTĘPU (ROLES & PERMISSIONS)
--- Wymóg 12 (Poziom 5.0): Różne poziomy dostępu do bazy danych: role i uprawnienia
--- ==============================================================================
-
--- 1. Tworzenie ról (użytkowników bazodanowych z hasłami)
+-- 1. Tworzenie ról 
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'rola_klient') THEN
@@ -47,14 +42,14 @@ GRANT SELECT, INSERT, UPDATE ON rezerwacja, rezerwacja_gosc, rezerwacja_usluga T
 GRANT SELECT, UPDATE ON rachunek TO rola_recepcja; -- oznaczanie rachunku jako OPŁACONY
 GRANT SELECT ON typ_pokoju, usluga TO rola_recepcja;
 
--- Dostęp tylko do raportów operacyjnych (obłożenie i dłużnicy)
+-- Dostęp tylko do raportów operacyjnych
 GRANT SELECT ON widok_oblozenie_pokoi, widok_nieoplacone_rachunki TO rola_recepcja;
 
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO rola_recepcja;
 
 
 -- ==============================================================================
--- 4. ROLA: KIEROWNIK / ADMINISTRATOR (rola_kierownik)
+-- 4. ROLA: KIEROWNIK (rola_kierownik)
 -- Pełne uprawnienia do wszystkich tabel, sekwencji, cenników i raportów finansowych.
 -- ==============================================================================
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO rola_kierownik;

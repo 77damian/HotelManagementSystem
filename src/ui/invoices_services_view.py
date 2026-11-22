@@ -207,9 +207,10 @@ class InvoicesServicesView(QWidget):
         self.table_invoices.setSelectionBehavior(QTableWidget.SelectRows)
         self.table_invoices.setSelectionMode(QTableWidget.SingleSelection)
         self.table_invoices.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.table_invoices.verticalHeader().setVisible(False)
 
         tab_layout.addWidget(self.table_invoices)
-
+    
     def setup_services_tab(self):
         tab_layout = QVBoxLayout(self.tab_services)
 
@@ -233,6 +234,7 @@ class InvoicesServicesView(QWidget):
         self.table_services.setSelectionBehavior(QTableWidget.SelectRows)
         self.table_services.setSelectionMode(QTableWidget.SingleSelection)
         self.table_services.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.table_services.verticalHeader().setVisible(False)
 
         tab_layout.addWidget(self.table_services)
 

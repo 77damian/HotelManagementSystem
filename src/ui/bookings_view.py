@@ -171,7 +171,7 @@ class BookingDialog(QDialog):
         total_price = days * float(room_data["cena_za_dobe"])
         room_id = room_data["id_pokoju"]
 
-        # Zapis transakcyjny (Atomic transaction)
+        # Zapis transakcyjny 
         conn = get_connection()
         try:
             cur = conn.cursor()
@@ -281,6 +281,7 @@ class BookingsView(QWidget):
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setSelectionMode(QTableWidget.SingleSelection)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.table.verticalHeader().setVisible(False)
 
         layout.addWidget(self.table)
 

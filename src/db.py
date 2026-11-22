@@ -183,6 +183,7 @@ def init_database():
     if USE_SQLITE:
         schema_sql = schema_sql.replace("SERIAL PRIMARY KEY", "INTEGER PRIMARY KEY AUTOINCREMENT")
 
+    # 1. Tworzenie schematu tabel
     conn = get_connection(as_admin=True)
     try:
         cur = conn.cursor()
@@ -191,22 +192,28 @@ def init_database():
         else:
             cur.execute(schema_sql)
             conn.commit()
+    finally:
+        conn.close()
 
-        if os.path.exists(SAMPLE_DATA_SQL_PATH):
-            with open(SAMPLE_DATA_SQL_PATH, "r", encoding="utf-8") as f:
-                data_sql = f.read()
+    # 2. Tworzenie widoków, wyzwalaczy i ról (muszą istnieć PRZED danymi, by triggery zadziałały)
+    init_views()
+    init_triggers()
+    init_roles()
+
+    # 3. Ładowanie danych początkowych (wyzwalacze automatycznie wystawią rachunki i doliczą usługi)
+    if os.path.exists(SAMPLE_DATA_SQL_PATH):
+        with open(SAMPLE_DATA_SQL_PATH, "r", encoding="utf-8") as f:
+            data_sql = f.read()
+        conn = get_connection(as_admin=True)
+        try:
+            cur = conn.cursor()
             if USE_SQLITE:
                 cur.executescript(data_sql)
             else:
                 cur.execute(data_sql)
                 conn.commit()
-    finally:
-        conn.close()
-
-    # Tworzenie widoków, wyzwalaczy i ról
-    init_views()
-    init_triggers()
-    init_roles()
+        finally:
+            conn.close()
 
 
 def ensure_database_ready():

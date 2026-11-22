@@ -28,7 +28,7 @@ class DashboardWidget(QWidget):
         main_layout.setSpacing(0)
 
         # -------------------------------------------------------------
-        # 1. Pasek boczny (Sidebar)
+        # 1. Pasek boczny 
         # -------------------------------------------------------------
         sidebar = QWidget()
         sidebar.setFixedWidth(230)
@@ -135,7 +135,7 @@ class DashboardWidget(QWidget):
             ]
 
         # -------------------------------------------------------------
-        # 2. Główny obszar zawartości (Stack)
+        # 2. Główny obszar zawartości 
         # -------------------------------------------------------------
         self.stack = QStackedWidget()
         self.stack.setStyleSheet("background-color: #f8fafc;")

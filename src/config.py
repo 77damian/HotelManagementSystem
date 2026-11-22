@@ -3,7 +3,7 @@ import os
 # ==============================================================================
 # ŚCIEŻKI DO KATALOGÓW I PLIKÓW PROJEKTU
 # ==============================================================================
-# Katalog główny repozytorium (jeden poziom wyżej niż folder 'src')
+# Katalog główny repozytorium 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 SQLITE_DB_PATH = os.path.join(BASE_DIR, "hotel.db")
