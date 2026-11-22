@@ -326,7 +326,7 @@ Aplikacja została wyposażona w dedykowane formularze CRUD dla wszystkich tabel
 \subsection{13. Raporty}
 Raporty bazują bezpośrednio na trwałych \textbf{widokach SQL} utworzonych w bazie:
 \begin{enumerate}
-    \item \textbf{Widok obłożenia pokoi (\texttt{widok\_oblozenie\_pokoi}):} Wykorzystuje \texttt{COUNT}, \texttt{SUM(CASE WHEN...)} oraz \texttt{GROUP BY typ\_pokoju}.
+    \item \textbf{Widok obłożenia pokoi (\texttt{widok\_oblozenie\_pokoi}):} Dynamicznie wylicza bieżące obłożenie pokoi w oparciu o aktywne rezerwacje na dany dzień (\texttt{DATE('now')}), wykorzystując \texttt{COUNT}, \texttt{COALESCE}, \texttt{SUM(CASE WHEN...)} oraz \texttt{GROUP BY typ\_pokoju}. Rozróżnia pokoje dostępne, zajęte oraz wyłączone z użytku (\texttt{W\_NAPRAWIE}).
     \item \textbf{Widok przychodów wg standardu (\texttt{widok\_przychody\_wg\_typu\_pokoju}):} Spełnia wymóg poziomu 4.0 -- agregacje \texttt{SUM}, \texttt{AVG}, \texttt{GROUP BY} oraz klauzula \texttt{HAVING COUNT(r.id\_rezerwacji) >= 0}.
     \item \textbf{Widok nieopłaconych rachunków (\texttt{widok\_nieoplacone\_rachunki}):} Zestawienie rezerwacji ze statusem rachunku \texttt{'NIEOPŁACONY'} posortowane malejąco po saldzie.
     \item \textbf{Widok popularności usług (\texttt{widok\_popularnosc\_uslug}):} Agregacja \texttt{COUNT} i \texttt{SUM} z klauzulami \texttt{GROUP BY} i \texttt{HAVING}.
@@ -343,9 +343,13 @@ Boczny pasek nawigacyjny informuje o aktywnej tożsamości bazodanowej (np. \tex
 
 \subsection{15. Automatyzacja obsługi}
 \begin{itemize}[noitemsep]
-    \item \textbf{Wyzwalacz \texttt{trg\_auto\_rachunek\_insert}:} Samoczynnie wystawia rachunek natychmiast po zapisie nowej rezerwacji.
-    \item \textbf{Wyzwalacz \texttt{trg\_dolicz\_usluge\_insert}:} Automatycznie zwiększa kwotę rachunku po dopisaniu usługi dodatkowej.
-    \item \textbf{Wyzwalacz \texttt{trg\_limit\_osob\_pokoju\_insert}:} Weryfikuje pojemność pokoju i blokuje nadmierną liczbę osób.
+    \item \textbf{Wyzwalacz \texttt{trg\_auto\_rachunek\_insert}:} Samoczynnie wystawia rachunek natychmiast po zapisie nowej rezerwacji ze statusem \texttt{'NIEOPŁACONY'}.
+    \item \textbf{Wyzwalacz \texttt{trg\_dolicz\_usluge\_insert}:} Automatycznie zwiększa kwotę rachunku po dopisaniu usługi dodatkowej do rezerwacji.
+    \item \textbf{Wyzwalacz \texttt{trg\_odlicz\_usluge\_delete}:} Samoczynnie odejmuje kwotę usługi od rachunku w przypadku jej usunięcia.
+    \item \textbf{Wyzwalacz \texttt{trg\_anuluj\_rachunek\_update}:} Automatycznie aktualizuje status powiązanego rachunku na \texttt{'ANULOWANY'} przy anulowaniu rezerwacji.
+    \item \textbf{Wyzwalacze kolizji (\texttt{trg\_blokada\_kolizji\_...}):} Zabezpieczają na poziomie bazy danych przed podwójną rezerwacją pokoju w nakładających się terminach.
+    \item \textbf{Wyzwalacz \texttt{trg\_limit\_osob\_pokoju\_insert}:} Weryfikuje pojemność pokoju i blokuje nadmierną liczbę osób (\emph{overbooking}).
+    \item \textbf{Weryfikacja płatności przy wymeldowaniu:} Aplikacja weryfikuje status rachunku przed zakończeniem pobytu -- w razie braku opłaty ostrzega recepcjonistę o zaległości.
     \item \textbf{Przycisk szybkiego dodawania standardu:} W formularzu dodawania pokoju przycisk \texttt{➕ Nowy typ} pozwala zdefiniować nową kategorię bez przerywania pracy.
 \end{itemize}
 
@@ -373,8 +377,8 @@ Dane trafiają do bazy trzema niezależnymi ścieżkami:
         \item Wybierając profil \emph{Recepcja} lub \emph{Kierownik}, uzyskujesz dostęp do danych całego obiektu.
     \end{itemize}
     \item \textbf{Krok 3 (Rezerwacja):} Przejdź do zakładki \emph{Rezerwacje} $\to$ \emph{Nowa rezerwacja}. Wybierz daty w kalendarzu, zaznacz wolny pokój oraz wskaż gości z listy. Kliknij \emph{Zarezerwuj}.
-    \item \textbf{Krok 4 (Meldunek):} Zaznacz aktywną rezerwację i kliknij \emph{Zamelduj} (status pokoju zmieni się na \texttt{ZAJĘTY}).
-    \item \textbf{Krok 5 (Usługi i Rachunki):} W zakładce \emph{Rachunki i Usługi} zaznacz rezerwację i kliknij \emph{Dopisz usługę}. Kwota do zapłaty zaktualizuje się automatycznie. Kliknij \emph{Oznacz jako OPŁACONY} po otrzymaniu płatności.
+    \item \textbf{Krok 4 (Obsługa pobytu i wymeldowanie):} Bieżący status pokoi (dostępny / zajęty) wyliczany jest dynamicznie na podstawie kalendarza rezerwacji. Aby zakończyć pobyt, zaznacz rezerwację i kliknij \emph{Zakończ / Wymelduj}. Jeżeli rachunek nie został opłacony, system wyświetli ostrzeżenie przed wymeldowaniem.
+    \item \textbf{Krok 5 (Usługi i Rachunki):} W zakładce \emph{Rachunki i Usługi} kliknij \emph{Dopisz usługę do rezerwacji} -- wyzwalacz bazy automatycznie powiększy kwotę rachunku. Po uregulowaniu należności zaznacz rachunek i kliknij \emph{Zarejestruj płatność (Opłać)}. W razie anulowania rezerwacji, status rachunku zmieni się automatycznie na \texttt{ANULOWANY}.
     \item \textbf{Krok 6 (Raporty):} Będąc w profilu Kierownika, otwórz \emph{Raporty i Finanse} i wybierz zestawienie z listy.
     \item \textbf{Krok 7 (Weryfikacja testami):} Aby uruchomić automatyczny zestaw testów jednostkowych i integracyjnych, wykonaj: \texttt{python tests/run\_tests.py}.
 \end{enumerate}
