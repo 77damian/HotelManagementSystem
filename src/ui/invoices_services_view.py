@@ -114,16 +114,10 @@ class AddServiceToBookingDialog(QDialog):
         conn = get_connection()
         try:
             cur = conn.cursor()
-            # 1. Zapis powiązania
+            # 1. Zapis powiązania (wyzwalacz trg_dolicz_usluge_insert w bazie automatycznie zwiększa kwotę rachunku)
             cur.execute(
                 "INSERT INTO rezerwacja_usluga (id_rezerwacji, id_uslugi) VALUES (?, ?)",
                 (booking_id, service_id)
-            )
-
-            # 2. Aktualizacja kwoty rachunku (w razie gdyby w SQLite nie było aktywnego triggera)
-            cur.execute(
-                "UPDATE rachunek SET kwota_calkowita = kwota_calkowita + ? WHERE id_rezerwacji = ?",
-                (service_price, booking_id)
             )
 
             conn.commit()
@@ -146,12 +140,18 @@ class AddServiceToBookingDialog(QDialog):
 
 class InvoicesServicesView(QWidget):
     """Widok z dwiema zakładkami: Rachunki oraz Usługi hotelowe."""
-    def __init__(self, readonly_mode=False):
+    def __init__(self, readonly_mode=False, guest_id=None):
         super().__init__()
         self.readonly_mode = readonly_mode
+        self.guest_id = guest_id
         self.setup_ui()
         self.load_invoices()
         self.load_services()
+
+    def set_guest_id(self, guest_id):
+        """Aktualizuje ID zalogowanego gościa i odświeża listę rachunków."""
+        self.guest_id = guest_id
+        self.load_invoices()
 
     def setup_ui(self):
         layout = QVBoxLayout(self)
@@ -264,12 +264,21 @@ class InvoicesServicesView(QWidget):
             JOIN pokoj p ON r.id_pokoju = p.id_pokoju
         """
 
+        conditions = []
+        params = []
+
         if filter_status != "Wszystkie":
-            query += " WHERE rach.status_platnosci = %s ORDER BY rach.id_rachunku DESC"
-            invoices = fetch_all(query, (filter_status,))
-        else:
-            query += " ORDER BY rach.id_rachunku DESC"
-            invoices = fetch_all(query)
+            conditions.append("rach.status_platnosci = %s")
+            params.append(filter_status)
+
+        # Filtrowanie rachunków tylko dla zalogowanego gościa (jeśli podano guest_id)
+        if self.guest_id is not None:
+            conditions.append("rach.id_rezerwacji IN (SELECT id_rezerwacji FROM rezerwacja_gosc WHERE id_goscia = %s)")
+            params.append(self.guest_id)
+
+        where_clause = f" WHERE {' AND '.join(conditions)}" if conditions else ""
+        full_query = query + where_clause + " ORDER BY rach.id_rachunku DESC"
+        invoices = fetch_all(full_query, tuple(params) if params else None)
 
         self.table_invoices.setRowCount(len(invoices))
         for row_idx, inv in enumerate(invoices):

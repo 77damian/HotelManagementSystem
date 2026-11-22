@@ -14,12 +14,12 @@ INSERT INTO gosc (imie, nazwisko, email, telefon) VALUES
 INSERT INTO pokoj (numer_pokoju, id_typu, cena_za_dobe, status) VALUES 
 ('101', 1, 160.00, 'DOSTĘPNY'),
 ('102', 2, 280.00, 'DOSTĘPNY'),
-('201', 3, 550.00, 'ZAJĘTY');
+('201', 3, 550.00, 'DOSTĘPNY ');
 
--- 4. Rezerwacje
+-- 4. Rezerwacje (daty dobrane tak, by obejmowały bieżący dzień — live-status pokaże pokoje jako ZAJĘTE)
 INSERT INTO rezerwacja (id_pokoju, data_od, data_do, status, wartosc) VALUES 
-(2, '2026-06-10', '2026-06-15', 'AKTYWNA', 1400.00), -- Pokój 102 na 5 dni (5 * 280)
-(3, '2026-06-12', '2026-06-18', 'AKTYWNA', 3300.00); -- Apartament na 6 dni (6 * 550)
+(2, '2026-12-20', '2026-12-25', 'AKTYWNA', 1400.00), -- Pokój 102 na 5 dni (5 * 280)
+(3, '2026-12-18', '2026-12-24', 'AKTYWNA', 3300.00); -- Apartament na 6 dni (6 * 550)
 
 -- 5. Powiązanie rezerwacja ↔ gość (kto jest w pokoju)
 INSERT INTO rezerwacja_gosc (id_rezerwacji, id_goscia) VALUES 
@@ -40,6 +40,6 @@ INSERT INTO rezerwacja_usluga (id_rezerwacji, id_uslugi) VALUES
 (2, 3); -- Rezerwacja 2 dokupiła masaż
 
 -- 8. Rachunki
-INSERT INTO rachunek (id_rezerwacji, kwota_calkowita, status_platnosci) VALUES 
-(1, 1510.00, 'OPŁACONY'), -- Wartość pobytu + usługi
-(2, 3480.00, 'NIEOPŁACONY');
+-- Rachunki są tworzone automatycznie przez trigger trg_auto_rachunek_insert (AFTER INSERT ON rezerwacja).
+-- Kwota jest następnie aktualizowana przez trigger trg_dolicz_usluge_insert przy każdym dopisaniu usługi.
+-- Ręczne wstawianie rachunków jest zbędne i powoduje błąd UNIQUE constraint failed.

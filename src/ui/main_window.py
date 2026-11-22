@@ -1,9 +1,11 @@
 from PyQt5.QtWidgets import (
     QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QListWidget,
-    QStackedWidget, QLabel, QListWidgetItem, QPushButton
+    QStackedWidget, QLabel, QListWidgetItem, QPushButton, QComboBox, QFrame
 )
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QFont
+
+from src.db import fetch_all
 
 from src.ui.rooms_view import RoomsView
 from src.ui.guests_view import GuestsView
@@ -60,27 +62,61 @@ class DashboardWidget(QWidget):
         sidebar_layout.setContentsMargins(0, 20, 0, 20)
 
         role_names = {
-            "GOSC": ("Panel Gościa", "#0ea5e9", "👤"),
-            "RECEPCJA": ("Panel Recepcji", "#10b981", "🛎️"),
-            "KIEROWNIK": ("Panel Kierownika", "#818cf8", "👔")
+            "GOSC": ("Panel Gościa", "#0ea5e9", "👤", "rola_klient"),
+            "RECEPCJA": ("Panel Recepcji", "#10b981", "🛎️", "rola_recepcja"),
+            "KIEROWNIK": ("Panel Kierownika", "#818cf8", "👔", "rola_kierownik")
         }
-        role_label_text, role_color, role_icon = role_names.get(self.role, ("Hotel System", "#38bdf8", "🏨"))
+        role_label_text, role_color, role_icon, db_role = role_names.get(
+            self.role, ("Hotel System", "#38bdf8", "🏨", "public")
+        )
 
         header_label = QLabel(f"{role_icon}  {role_label_text}")
         header_label.setFont(QFont("Segoe UI", 13, QFont.Bold))
         header_label.setAlignment(Qt.AlignCenter)
-        header_label.setStyleSheet(f"color: {role_color}; margin-bottom: 25px;")
+        header_label.setStyleSheet(f"color: {role_color}; margin-bottom: 2px;")
         sidebar_layout.addWidget(header_label)
+
+        db_role_label = QLabel(f"SQL: {db_role}")
+        db_role_label.setFont(QFont("Segoe UI", 9))
+        db_role_label.setAlignment(Qt.AlignCenter)
+        db_role_label.setStyleSheet("color: #94a3b8; margin-bottom: 20px;")
+        sidebar_layout.addWidget(db_role_label)
+
+        # W profilu Gościa: selektor konkretnego konta gościa
+        if self.role == "GOSC":
+            guest_frame = QFrame()
+            guest_frame.setStyleSheet("background-color: #0f172a; border-radius: 6px; padding: 6px; margin: 0 10px 15px 10px;")
+            g_layout = QVBoxLayout(guest_frame)
+            g_layout.setContentsMargins(6, 6, 6, 6)
+            g_label = QLabel("👤 Zalogowany jako:")
+            g_label.setStyleSheet("color: #38bdf8; font-weight: bold; font-size: 11px;")
+            self.combo_guest = QComboBox()
+            self.combo_guest.setStyleSheet("background-color: #1e293b; color: white; border: 1px solid #334155; padding: 4px; border-radius: 4px;")
+
+            guests = fetch_all("SELECT id_goscia, imie, nazwisko, email FROM gosc ORDER BY id_goscia")
+            for g in guests:
+                self.combo_guest.addItem(f"{g['imie']} {g['nazwisko']}", g['id_goscia'])
+
+            g_layout.addWidget(g_label)
+            g_layout.addWidget(self.combo_guest)
+            sidebar_layout.addWidget(guest_frame)
+
+            initial_guest_id = self.combo_guest.currentData() if self.combo_guest.count() > 0 else None
+
+            self.bookings_view = BookingsView(readonly_mode=True, guest_id=initial_guest_id)
+            self.invoices_view = InvoicesServicesView(readonly_mode=True, guest_id=initial_guest_id)
+
+            self.combo_guest.currentIndexChanged.connect(self._on_guest_changed)
 
         # Lista modułów dopasowana do ROLI
         self.menu_list = QListWidget()
 
         if self.role == "GOSC":
             menu_items = [
-                ("🏨  Dostępne pokoje", self._create_rooms_view(guest_mode=True)),
+                ("🏨  Oferta pokoi", self._create_rooms_view(guest_mode=True)),
                 ("📅  Złóż rezerwację", self._create_guest_booking_page()),
-                ("📋  Przegląd rezerwacji", BookingsView(readonly_mode=True)),
-                ("🧾  Rachunki i Usługi", InvoicesServicesView(readonly_mode=True))
+                ("📋  Moje rezerwacje", self.bookings_view),
+                ("🧾  Moje rachunki i usługi", self.invoices_view)
             ]
         elif self.role == "RECEPCJA":
             menu_items = [
@@ -109,7 +145,7 @@ class DashboardWidget(QWidget):
             self.stack.addWidget(widget)
 
         self.menu_list.setCurrentRow(0)
-        self.menu_list.currentRowChanged.connect(self.stack.setCurrentIndex)
+        self.menu_list.currentRowChanged.connect(self._on_tab_changed)
         sidebar_layout.addWidget(self.menu_list)
 
         sidebar_layout.addStretch()
@@ -135,13 +171,29 @@ class DashboardWidget(QWidget):
         main_layout.addWidget(sidebar)
         main_layout.addWidget(self.stack)
 
+    def _on_tab_changed(self, index: int):
+        """Zmienia aktywny widok i automatycznie odświeża jego dane na żywo z bazy."""
+        self.stack.setCurrentIndex(index)
+        widget = self.stack.widget(index)
+        if hasattr(widget, 'load_data'):
+            widget.load_data()
+        elif hasattr(widget, 'load_invoices'):
+            widget.load_invoices()
+            if hasattr(widget, 'load_services'):
+                widget.load_services()
+        elif hasattr(widget, 'load_selected_report'):
+            widget.load_selected_report()
+
+    def _on_guest_changed(self):
+        """Aktualizuje widoki rezerwacji i rachunków po zmianie tożsamości zalogowanego gościa."""
+        guest_id = self.combo_guest.currentData()
+        if hasattr(self, 'bookings_view'):
+            self.bookings_view.set_guest_id(guest_id)
+        if hasattr(self, 'invoices_view'):
+            self.invoices_view.set_guest_id(guest_id)
+
     def _create_rooms_view(self, guest_mode: bool):
-        view = RoomsView()
-        if guest_mode:
-            view.btn_add.hide()
-            view.btn_edit.hide()
-            view.btn_delete.hide()
-        return view
+        return RoomsView(guest_mode=guest_mode)
 
     def _create_guest_booking_page(self):
         widget = QWidget()
@@ -180,8 +232,11 @@ class DashboardWidget(QWidget):
         return widget
 
     def _open_new_booking_dialog(self):
-        dlg = BookingDialog(self)
-        dlg.exec_()
+        guest_id = self.combo_guest.currentData() if hasattr(self, 'combo_guest') else None
+        dlg = BookingDialog(self, default_guest_id=guest_id)
+        if dlg.exec_():
+            if hasattr(self, 'bookings_view'):
+                self.bookings_view.load_data()
 
 
 class MainWindow(QMainWindow):
@@ -203,6 +258,9 @@ class MainWindow(QMainWindow):
         self.current_dashboard = None
 
     def enter_role(self, role: str):
+        from src.db import set_active_role
+        set_active_role(role)
+
         if self.current_dashboard is not None:
             self.main_stack.removeWidget(self.current_dashboard)
             self.current_dashboard.deleteLater()

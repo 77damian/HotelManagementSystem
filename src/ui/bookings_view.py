@@ -97,12 +97,12 @@ class BookingDialog(QDialog):
         d_from = self.input_date_from.date().toString("yyyy-MM-dd")
         d_to = self.input_date_to.date().toString("yyyy-MM-dd")
 
-        # Czysty SQL: pokój dostępny, który nie ma nakładających się rezerwacji AKTYWNYCH
+        # Czysty SQL: pokój niewyłączony z użytku (nie w naprawie), który nie ma nakładających się rezerwacji AKTYWNYCH
         query = """
             SELECT p.id_pokoju, p.numer_pokoju, p.cena_za_dobe, tp.nazwa AS typ_nazwa, tp.max_osob
             FROM pokoj p
             JOIN typ_pokoju tp ON p.id_typu = tp.id_typu
-            WHERE p.status = 'DOSTĘPNY'
+            WHERE p.status != 'W_NAPRAWIE'
               AND p.id_pokoju NOT IN (
                   SELECT r.id_pokoju
                   FROM rezerwacja r
@@ -166,6 +166,8 @@ class BookingDialog(QDialog):
         d_from = self.input_date_from.date().toString("yyyy-MM-dd")
         d_to = self.input_date_to.date().toString("yyyy-MM-dd")
         days = self.input_date_from.date().daysTo(self.input_date_to.date())
+        if days < 1:
+            days = 1
         total_price = days * float(room_data["cena_za_dobe"])
         room_id = room_data["id_pokoju"]
 
@@ -225,10 +227,16 @@ class BookingDialog(QDialog):
 
 class BookingsView(QWidget):
     """Widok tabelaryczny rezerwacji ze szczegółami gości i operacjami."""
-    def __init__(self, readonly_mode=False):
+    def __init__(self, readonly_mode=False, guest_id=None):
         super().__init__()
         self.readonly_mode = readonly_mode
+        self.guest_id = guest_id
         self.setup_ui()
+        self.load_data()
+
+    def set_guest_id(self, guest_id):
+        """Aktualizuje ID zalogowanego gościa i odświeża listę rezerwacji."""
+        self.guest_id = guest_id
         self.load_data()
 
     def setup_ui(self):
@@ -299,12 +307,21 @@ class BookingsView(QWidget):
             LEFT JOIN gosc g ON rg.id_goscia = g.id_goscia
         """
 
+        conditions = []
+        params = []
+
         if status_filter != "Wszystkie statusy":
-            base_query += " WHERE r.status = %s GROUP BY r.id_rezerwacji ORDER BY r.data_od DESC"
-            bookings = fetch_all(base_query, (status_filter,))
-        else:
-            base_query += " GROUP BY r.id_rezerwacji ORDER BY r.data_od DESC"
-            bookings = fetch_all(base_query)
+            conditions.append("r.status = %s")
+            params.append(status_filter)
+
+        # Filtrowanie rezerwacji tylko dla zalogowanego gościa (jeśli podano guest_id)
+        if self.guest_id is not None:
+            conditions.append("r.id_rezerwacji IN (SELECT id_rezerwacji FROM rezerwacja_gosc WHERE id_goscia = %s)")
+            params.append(self.guest_id)
+
+        where_clause = f" WHERE {' AND '.join(conditions)}" if conditions else ""
+        query = base_query + where_clause + " GROUP BY r.id_rezerwacji ORDER BY r.data_od DESC"
+        bookings = fetch_all(query, tuple(params) if params else None)
 
         self.table.setRowCount(len(bookings))
         for row_idx, b in enumerate(bookings):
@@ -356,10 +373,26 @@ class BookingsView(QWidget):
             QMessageBox.warning(self, "Uwaga", "Można zakończyć jedynie rezerwację o statusie AKTYWNA!")
             return
 
+        # Sprawdzenie statusu płatności powiązanego rachunku
+        invoice = fetch_one(
+            "SELECT id_rachunku, kwota_calkowita, status_platnosci FROM rachunek WHERE id_rezerwacji = %s",
+            (booking["id_rezerwacji"],)
+        )
+
+        warning_text = ""
+        is_unpaid = invoice and invoice.get("status_platnosci") != "OPŁACONY"
+        if is_unpaid:
+            warning_text = (
+                f"\n\nOSTRZEŻENIE: Rachunek #{invoice['id_rachunku']} na kwotę "
+                f"{invoice['kwota_calkowita']:.2f} zł ma status: {invoice['status_platnosci']}!\n"
+                f"Czy na pewno chcesz wymeldować gościa pomimo braku odnotowanej opłaty?"
+            )
+
         reply = QMessageBox.question(
-            self, "Potwierdzenie",
-            f"Czy chcesz zakończyć (wymeldować) rezerwację #{booking['id_rezerwacji']} dla pokoju {booking['numer_pokoju']}?",
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes
+            self, "Potwierdzenie wymeldowania",
+            f"Czy chcesz zakończyć (wymeldować) rezerwację #{booking['id_rezerwacji']} dla pokoju {booking['numer_pokoju']}?{warning_text}",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No if is_unpaid else QMessageBox.Yes
         )
         if reply == QMessageBox.Yes:
             execute_query(
@@ -378,16 +411,13 @@ class BookingsView(QWidget):
 
         reply = QMessageBox.question(
             self, "Potwierdzenie anulowania",
-            f"Czy na pewno anulować rezerwację #{booking['id_rezerwacji']}?\nStatus rachunku zostanie zmieniony na ANULOWANY.",
+            f"Czy na pewno anulować rezerwację #{booking['id_rezerwacji']}?\nStatus rachunku zostanie automatycznie zmieniony na ANULOWANY przez wyzwalacz bazy danych.",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No
         )
         if reply == QMessageBox.Yes:
-            conn = get_connection()
-            try:
-                cur = conn.cursor()
-                cur.execute("UPDATE rezerwacja SET status = 'ANULOWANA' WHERE id_rezerwacji = ?", (booking["id_rezerwacji"],))
-                cur.execute("UPDATE rachunek SET status_platnosci = 'ANULOWANY' WHERE id_rezerwacji = ?", (booking["id_rezerwacji"],))
-                conn.commit()
-                self.load_data()
-            finally:
-                conn.close()
+            # Trigger trg_anuluj_rachunek_update automatycznie ustawi status_platnosci = 'ANULOWANY' w tabeli rachunek
+            execute_query(
+                "UPDATE rezerwacja SET status = 'ANULOWANA' WHERE id_rezerwacji = %s",
+                (booking["id_rezerwacji"],)
+            )
+            self.load_data()

@@ -6,9 +6,13 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from PyQt5.QtWidgets import QApplication
 from src.ui.main_window import MainWindow
+from src.db import ensure_database_ready
 
 
 def main():
+    # Upewnienie się, że baza danych i widoki są zainicjalizowane
+    ensure_database_ready()
+
     app = QApplication(sys.argv)
     
     # Prosty styl globalny aplikacji

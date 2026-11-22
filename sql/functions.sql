@@ -1,5 +1,5 @@
 
--- 
+-- not used
 
 CREATE OR REPLACE FUNCTION zarezerwuj_pokoj(
     p_id_pokoju INT,

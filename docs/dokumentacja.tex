@@ -1,0 +1,413 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[polish]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{amsmath}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!70!black,
+    citecolor=blue!70!black,
+    urlcolor=blue!70!black
+}
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.96,0.97,0.98}
+
+\lstdefinestyle{sqlstyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{blue}\bfseries,
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2
+}
+\lstset{style=sqlstyle}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{Bazy danych 1 -- System Zarządzania Hotelem}
+\lhead{Damian Jamski, WFiIS AGH}
+\cfoot{\thepage}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+    
+    {\scshape\LARGE Akademia Górniczo-Hutnicza w Krakowie \par}
+    \vspace{0.4cm}
+    {\scshape\Large Wydział Fizyki i Informatyki Stosowanej \par}
+    \vspace{1.5cm}
+    
+    {\Huge\bfseries System Zarządzania Hotelem\par}
+    \vspace{0.5cm}
+    {\Large\bfseries Dokumentacja projektowa relacyjnej bazy danych i aplikacji klienckiej\par}
+    
+    \vspace{2cm}
+    
+    \textbf{Przedmiot:} Bazy danych 1 (220-PIS-1S-017) \\
+    \textbf{Prowadzący:} dr inż. Jakub Wójcik \\
+    \textbf{Wersja dokumentacji:} 2026.1 \\
+    \textbf{Termin oddania:} 19.01.2027
+    
+    \vfill
+    
+    \begin{flushright}
+        \textbf{Autor:} Damian Jamski \\
+        Kierunek: Informatyka Stosowana \\
+        Semestr: 5 (zimowy), 2026/2027
+    \end{flushright}
+    
+    \vspace{0.8cm}
+    {\large Kraków, Listopad 2026 \par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+% CZĘŚĆ I: PROJEKT KONCEPCJI I ZAŁOŻENIA
+% ==============================================================================
+\section{Część I: Projekt koncepcji i założenia}
+
+\subsection{1. Temat projektu}
+Tematem projektu jest zaprojektowanie relacyjnej bazy danych oraz implementacja współpracującej z nią aplikacji desktopowej z graficznym interfejsem użytkownika (GUI w Python / PyQt5), wspomagającej zarządzanie obiektem hotelowym: \textbf{System Zarządzania Hotelem}.
+
+\paragraph{Cel systemu:}
+Głównym celem systemu jest automatyzacja, optymalizacja oraz cyfrowa obsługa procesów rezerwacji pokoi, rejestracji gości, rozliczania pobytu oraz świadczenia usług dodatkowych (gastronomia, parking, strefa relaksu). System eliminuje typowe błędy organizacyjne (np. zjawisko \emph{double-bookingu} czy \emph{overbookingu}) poprzez przeniesienie reguł walidacji i spójności danych bezpośrednio do silnika bazy danych.
+
+\paragraph{Główne zadania realizowane przez system:}
+\begin{itemize}[noitemsep]
+    \item Prowadzenie katalogu pokoi oraz ich standardów (pojemność, cena bazowa, stan techniczny).
+    \item Rejestracja klientów i obsługa pełnego cyklu życia rezerwacji (rezerwacja terminowa, meldunek, wymeldowanie, anulacja).
+    \item Zabezpieczenie integralności terminów i obłożenia pokoi za pomocą ograniczeń i wyzwalaczy.
+    \item Prowadzenie automatycznego rozliczenia finansowego (rachunki 1:1, doliczanie usług).
+    \item Generowanie przekrojowych zestawień i raportów analitycznych dla kadry zarządzającej.
+\end{itemize}
+
+\subsection{2. Analiza wymagań użytkownika (Priorytetyzacja MoSCoW)}
+Wymagania zostały zdefiniowane w oparciu o historyjki użytkowników (\emph{User Stories}) z podziałem na role biznesowe:
+
+\subsubsection{Rola: Klient (Gość)}
+\begin{itemize}
+    \item \textbf{[Must Have]} Jako klient chcę zarezerwować pokój na wybrany termin, aby mieć zapewniony nocleg.
+    \item \textbf{[Must Have]} Jako klient chcę przeglądać dostępne pokoje według standardu i ceny, aby wybrać optymalną ofertę.
+    \item \textbf{[Must Have]} Jako klient chcę edytować swoje dane osobowe, aby były aktualne.
+    \item \textbf{[Should Have]} Jako klient chcę anulować rezerwację w razie zmiany planów.
+    \item \textbf{[Could Have]} Jako klient chcę zamówić dodatkową usługę (np. śniadanie, parking), aby poprawić komfort pobytu.
+    \item \textbf{[Won't Have]} Jako klient chcę dokonać bezpośredniej płatności online kartą płatniczą przez zewnętrzną bramkę płatności (funkcjonalność wykracza poza zakres relacyjnej bazy danych).
+\end{itemize}
+
+\subsubsection{Rola: Pracownik recepcji}
+\begin{itemize}
+    \item \textbf{[Must Have]} Jako pracownik recepcji chcę zameldować klienta w systemie, aby wydać mu klucz i zmienić status pokoju na ZAJĘTY.
+    \item \textbf{[Must Have]} Jako pracownik recepcji chcę wymeldować klienta, rozliczyć rachunek i zamknąć rezerwację.
+    \item \textbf{[Must Have]} Jako pracownik recepcji chcę wyszukiwać rezerwacje po nazwisku klienta lub numerze pokoju.
+    \item \textbf{[Must Have]} Jako pracownik recepcji chcę zmienić status pokoju na „W naprawie”, aby zablokować możliwość jego rezerwacji.
+    \item \textbf{[Could Have]} Jako pracownik recepcji chcę dopisać nową usługę do rezerwacji klienta.
+    \item \textbf{[Could Have]} Jako pracownik recepcji chcę zarejestrować wpłatę i oznaczyć rachunek jako OPŁACONY.
+\end{itemize}
+
+\subsubsection{Rola: Kierownik hotelu}
+\begin{itemize}
+    \item \textbf{[Must Have]} Jako kierownik hotelu chcę dodawać nowe rodzaje pokoi (\texttt{typ\_pokoju}) oraz pokoje, aby poszerzać ofertę.
+    \item \textbf{[Should Have]} Jako kierownik hotelu chcę zarządzać cennikiem pokoi i usług dodatkowych.
+    \item \textbf{[Could Have]} Jako kierownik hotelu chcę generować raport obłożenia pokoi w wybranym miesiącu, aby planować obsadę personelu.
+    \item \textbf{[Could Have]} Jako kierownik hotelu chcę analizować rentowność i przychody wg standardów pokoi z użyciem klauzul \texttt{GROUP BY} i \texttt{HAVING}.
+    \item \textbf{[Could Have]} Jako kierownik hotelu chcę przeglądać historię transakcji i nieopłaconych rachunków.
+\end{itemize}
+
+\subsection{3. Funkcje systemu}
+Podstawowe funkcje zaimplementowane bezpośrednio po stronie bazy danych:
+\begin{enumerate}[noitemsep]
+    \item \textbf{Ewidencja obiektów:} Identyfikacja pokoi, standardów, gości i usług w postaci tabel powiązanych kluczami obcymi.
+    \item \textbf{Walidacja integralności terminarza (Wyzwalacze):} Blokowanie kolizji rezerwacji w nakładających się przedziałach dat dla tego samego pokoju.
+    \item \textbf{Kontrola pojemności pokoju (Wyzwalacze):} Blokowanie overbookingu -- liczba gości w \texttt{rezerwacja\_gosc} nie może przekraczać \texttt{max\_osob} w \texttt{typ\_pokoju}.
+    \item \textbf{Ochrona stanu technicznego:} Zakaz składania rezerwacji na pokoje o statusie \texttt{W\_NAPRAWIE}.
+    \item \textbf{Automatyzacja rozliczeń (Wyzwalacze):} Samoczynne generowanie rachunku po utworzeniu rezerwacji oraz automatyczne doliczanie cen usług dodatkowych.
+    \item \textbf{Agregacja i analityka (Widoki SQL):} Zestawienia przychodów, popularności usług oraz obłożenia z funkcjami \texttt{SUM}, \texttt{AVG}, \texttt{COUNT}, \texttt{GROUP BY} i \texttt{HAVING}.
+    \item \textbf{Autoryzacja dostępu (DCL):} Rozgraniczenie uprawnień dla kont bazodanowych \texttt{rola\_klient}, \texttt{rola\_recepcja}, \texttt{rola\_kierownik}.
+\end{enumerate}
+
+\newpage
+
+% ==============================================================================
+% CZĘŚĆ II: PROJEKT DIAGRAMÓW (MODEL KONCEPTUALNY)
+% ==============================================================================
+\section{Część II: Projekt diagramów (model konceptualny)}
+
+\subsection{4. Diagram przepływu danych (DFD)}
+Przepływ danych w systemie prezentuje logiczny diagram DFD poziomu 1:
+
+\begin{center}
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Aktor} & \textbf{Proces przetwarzania} & \textbf{Magazyn danych (Tabela)} \\ \hline
+Gość & 1. Składanie rezerwacji & D1: \texttt{pokoj}, D2: \texttt{gosc}, D3: \texttt{rezerwacja} \\
+Recepcjonista & 2. Meldunek i obsługa pobytu & D1: \texttt{pokoj}, D3: \texttt{rezerwacja}, D5: \texttt{rezerwacja\_gosc} \\
+Recepcjonista & 3. Dopisanie usług dodatkowych & D4: \texttt{usluga}, D6: \texttt{rezerwacja\_usluga}, D7: \texttt{rachunek} \\
+Recepcjonista & 4. Rozliczenie i wymeldowanie & D3: \texttt{rezerwacja}, D7: \texttt{rachunek} \\
+Kierownik & 5. Generowanie raportów & Widoki SQL na magazynach D1, D3, D4, D7 \\ \hline
+\end{tabular}
+\end{center}
+
+Sterowanie przepływem opiera się na wyzwalaczach bazy danych (\emph{triggers}), które reagują na zdarzenia \texttt{INSERT}, \texttt{UPDATE} i \texttt{DELETE}, zapewniając automatyczne przekazywanie danych między rezerwacją a rachunkiem.
+
+\subsection{5. Encje i ich atrybuty}
+\begin{itemize}
+    \item \textbf{TypPokoju (\texttt{typ\_pokoju}):} \underline{\texttt{id\_typu}}, \texttt{nazwa}, \texttt{max\_osob}.
+    \item \textbf{Pokój (\texttt{pokoj}):} \underline{\texttt{id\_pokoju}}, \texttt{numer\_pokoju}, \texttt{id\_typu}, \texttt{cena\_za\_dobe}, \texttt{status}.
+    \item \textbf{Gość (\texttt{gosc}):} \underline{\texttt{id\_goscia}}, \texttt{imie}, \texttt{nazwisko}, \texttt{email}, \texttt{telefon}.
+    \item \textbf{Rezerwacja (\texttt{rezerwacja}):} \underline{\texttt{id\_rezerwacji}}, \texttt{id\_pokoju}, \texttt{data\_od}, \texttt{data\_do}, \texttt{status}, \texttt{wartosc}.
+    \item \textbf{Usługa (\texttt{usluga}):} \underline{\texttt{id\_uslugi}}, \texttt{nazwa\_uslugi}, \texttt{cena}.
+    \item \textbf{Rachunek (\texttt{rachunek}):} \underline{\texttt{id\_rachunku}}, \texttt{id\_rezerwacji}, \texttt{kwota\_calkowita}, \texttt{status\_platnosci}.
+    \item \textbf{RezerwacjaGosc (\texttt{rezerwacja\_gosc}):} \underline{\texttt{id\_rezerwacji}}, \underline{\texttt{id\_goscia}}.
+    \item \textbf{RezerwacjaUsluga (\texttt{rezerwacja\_usluga}):} \underline{\texttt{id\_rezerwacji}}, \underline{\texttt{id\_uslugi}}.
+\end{itemize}
+
+\subsection{6. Związki między encjami i diagram ERD}
+\begin{itemize}[noitemsep]
+    \item \textbf{\texttt{typ\_pokoju} 1 : N \texttt{pokoj}:} Jeden typ pokoju opisuje wiele fizycznych pokoi.
+    \item \textbf{\texttt{pokoj} 1 : N \texttt{rezerwacja}:} Pokój może posiadać wiele rezerwacji w czasie.
+    \item \textbf{\texttt{rezerwacja} N : M \texttt{gosc}:} Rozbite asocjacyjną tabelą łączącą \texttt{rezerwacja\_gosc}.
+    \item \textbf{\texttt{rezerwacja} N : M \texttt{usluga}:} Rozbite asocjacyjną tabelą łączącą \texttt{rezerwacja\_usluga}.
+    \item \textbf{\texttt{rezerwacja} 1 : 1 \texttt{rachunek}:} Każda rezerwacja generuje dokładnie jeden rachunek (\texttt{UNIQUE} na kluczu obcym).
+\end{itemize}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.92\textwidth]{schemat_ERD.png}
+    \caption{Model logiczny relacyjnej bazy danych (Diagram ERD)}
+\end{figure}
+
+\newpage
+
+% ==============================================================================
+% CZĘŚĆ III: PROJEKT LOGICZNY
+% ==============================================================================
+\section{Część III: Projekt logiczny}
+
+\subsection{7. Tabele, klucze, indeksy}
+Baza składa się z 8 tabel. Jako klucze główne zastosowano liczby całkowite generowane sekwencyjnie (\texttt{SERIAL} w PostgreSQL / \texttt{AUTOINCREMENT} w SQLite). W tabelach asocjacyjnych klucze główne stanowią pary kluczy obcych. Integralność referencyjną zabezpieczono klauzulami \texttt{ON DELETE CASCADE} przy usuwaniu rezerwacji oraz \texttt{ON DELETE RESTRICT} dla słowników (goście, usługi). Indeksy unikalne utworzono na \texttt{pokoj.numer\_pokoju}, \texttt{gosc.email} oraz \texttt{rachunek.id\_rezerwacji}.
+
+\subsection{8. Słownik danych}
+
+\begin{table}[h!]
+\centering
+\small
+\caption{Słownik danych -- tabele: \texttt{typ\_pokoju}, \texttt{gosc}, \texttt{pokoj}}
+\begin{tabularx}{\textwidth}{llp{5cm}X}
+\toprule
+\textbf{Kolumna} & \textbf{Typ danych} & \textbf{Ograniczenia (Constraints)} & \textbf{Opis} \\
+\midrule
+\multicolumn{4}{l}{\textbf{Tabela: \texttt{typ\_pokoju}}} \\
+\texttt{id\_typu} & \texttt{INT / SERIAL} & \texttt{PRIMARY KEY} & Identyfikator standardu pokoju \\
+\texttt{nazwa} & \texttt{VARCHAR(30)} & \texttt{NOT NULL} & Nazwa kategorii (np. Dwuosobowy) \\
+\texttt{max\_osob} & \texttt{INT} & \texttt{NOT NULL, CHECK (max\_osob > 0)} & Maksymalna pojemność osób \\
+\midrule
+\multicolumn{4}{l}{\textbf{Tabela: \texttt{gosc}}} \\
+\texttt{id\_goscia} & \texttt{INT / SERIAL} & \texttt{PRIMARY KEY} & Identyfikator gościa \\
+\texttt{imie} & \texttt{VARCHAR(50)} & \texttt{NOT NULL} & Imię klienta \\
+\texttt{nazwisko} & \texttt{VARCHAR(50)} & \texttt{NOT NULL} & Nazwisko klienta \\
+\texttt{email} & \texttt{VARCHAR(100)} & \texttt{UNIQUE} & Adres poczty elektronicznej \\
+\texttt{telefon} & \texttt{VARCHAR(20)} & -- & Numer telefonu \\
+\midrule
+\multicolumn{4}{l}{\textbf{Tabela: \texttt{pokoj}}} \\
+\texttt{id\_pokoju} & \texttt{INT / SERIAL} & \texttt{PRIMARY KEY} & Identyfikator pokoju \\
+\texttt{numer\_pokoju} & \texttt{VARCHAR(10)} & \texttt{NOT NULL, UNIQUE} & Numer pokoju na drzwiach \\
+\texttt{id\_typu} & \texttt{INT} & \texttt{NOT NULL, REFERENCES typ\_pokoju} & Typ pokoju \\
+\texttt{cena\_za\_dobe} & \texttt{NUMERIC(7,2)} & \texttt{NOT NULL, CHECK (cena\_za\_dobe > 0)} & Cena bazowa za 1 dobę \\
+\texttt{status} & \texttt{VARCHAR(15)} & \texttt{DEFAULT 'DOSTĘPNY', CHECK(...)} & DOSTĘPNY, ZAJĘTY, W\_NAPRAWIE \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[h!]
+\centering
+\small
+\caption{Słownik danych -- tabele: \texttt{rezerwacja}, \texttt{usluga}, \texttt{rachunek}}
+\begin{tabularx}{\textwidth}{llp{5.5cm}X}
+\toprule
+\textbf{Kolumna} & \textbf{Typ danych} & \textbf{Ograniczenia (Constraints)} & \textbf{Opis} \\
+\midrule
+\multicolumn{4}{l}{\textbf{Tabela: \texttt{rezerwacja}}} \\
+\texttt{id\_rezerwacji} & \texttt{INT / SERIAL} & \texttt{PRIMARY KEY} & Identyfikator rezerwacji \\
+\texttt{id\_pokoju} & \texttt{INT} & \texttt{NOT NULL, REFERENCES pokoj} & Zarezerwowany pokój \\
+\texttt{data\_od} & \texttt{DATE} & \texttt{NOT NULL} & Data rozpoczęcia pobytu \\
+\texttt{data\_do} & \texttt{DATE} & \texttt{NOT NULL, CHECK (data\_do > data\_od)} & Data zakończenia pobytu \\
+\texttt{status} & \texttt{VARCHAR(20)} & \texttt{CHECK (IN ('AKTYWNA','ANULOWANA','ZAKOŃCZONA'))} & Status rezerwacji \\
+\texttt{wartosc} & \texttt{NUMERIC(10,2)} & \texttt{NOT NULL, CHECK (wartosc >= 0)} & Wartość samego noclegu \\
+\midrule
+\multicolumn{4}{l}{\textbf{Tabela: \texttt{usluga}}} \\
+\texttt{id\_uslugi} & \texttt{INT / SERIAL} & \texttt{PRIMARY KEY} & Identyfikator usługi \\
+\texttt{nazwa\_uslugi} & \texttt{VARCHAR(50)} & \texttt{NOT NULL} & Nazwa usługi (np. Śniadanie) \\
+\texttt{cena} & \texttt{NUMERIC(7,2)} & \texttt{NOT NULL, CHECK (cena >= 0)} & Cena jednostkowa usługi \\
+\midrule
+\multicolumn{4}{l}{\textbf{Tabela: \texttt{rachunek}}} \\
+\texttt{id\_rachunku} & \texttt{INT / SERIAL} & \texttt{PRIMARY KEY} & Identyfikator rachunku \\
+\texttt{id\_rezerwacji} & \texttt{INT} & \texttt{NOT NULL, UNIQUE, REFERENCES rezerwacja} & Powiązana rezerwacja (1:1) \\
+\texttt{kwota\_calkowita} & \texttt{NUMERIC(10,2)} & \texttt{NOT NULL, CHECK (kwota\_calkowita >= 0)} & Całość do zapłaty \\
+\texttt{status\_platnosci} & \texttt{VARCHAR(20)} & \texttt{CHECK (IN ('NIEOPŁACONY','OPŁACONY','ANULOWANY'))} & Stan uregulowania \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{9. Zależności funkcyjne i normalizacja}
+\begin{enumerate}
+    \item \textbf{1NF:} Wszystkie atrybuty zawierają wyłącznie pojedyncze, atomowe wartości; brak kolumn wielowartościowych.
+    \item \textbf{2NF:} Baza spełnia 1NF. W tabelach z kluczami pojedynczymi każdy atrybut niekluczowy zależy w pełni funkcyjnie od klucza. W tabelach łączących (\texttt{rezerwacja\_gosc}, \texttt{rezerwacja\_usluga}) nie ma atrybutów niekluczowych zależnych od części klucza.
+    \item \textbf{3NF:} Baza spełnia 2NF. Żaden atrybut niekluczowy nie zależy przechodnio od innego atrybutu niekluczowego. Przykład: Atrybut \texttt{max\_osob} został celowo wydzielony do tabeli \texttt{typ\_pokoju}. Gdyby znajdował się bezpośrednio w tabeli \texttt{pokoj}, zachodziłaby zależność przechodnia: $\texttt{id\_pokoju} \to \texttt{typ\_pokoju} \to \texttt{max\_osob}$.
+    \item \textbf{BCNF:} W każdej nietrywialnej zależności funkcyjnej $X \to Y$, determinant $X$ jest nadkluczem tabeli. Schemat znajduje się w postaci Boyce’a-Codd’a.
+\end{enumerate}
+
+\subsection{10. Denormalizacja}
+W schemacie zastosowano świadome odstępstwa od czystej postaci normalnej w celach biznesowych i wydajnościowych:
+\begin{itemize}
+    \item \textbf{Pole \texttt{wartosc} w tabeli \texttt{rezerwacja}:} Wartość noclegu jest wyliczana jako iloczyn liczby dób i ówczesnej ceny pokoju. Gdyby wartość ta była dynamicznie odpytywana z \texttt{pokoj.cena\_za\_dobe}, to w przypadku podniesienia cennika przez kierownika, historyczne rezerwacje sprzed roku zmieniłyby wstecznie swoją wartość, co zaburzyłoby dokumentację księgową.
+    \item \textbf{Pole \texttt{kwota\_calkowita} w tabeli \texttt{rachunek}:} Przechowuje sumę wartości pobytu i zamówionych usług. Spójność tego pola jest gwarantowana automatycznie przez wyzwalacze \texttt{trg\_dolicz\_usluge\_insert} oraz \texttt{trg\_odlicz\_usluge\_delete}, co zapobiega kosztownym obliczeniom sumarycznym przy każdym zapytaniu o listę płatności.
+\end{itemize}
+
+\subsection{11. Operacje na danych}
+Przykłady podstawowych operacji DML:
+\begin{lstlisting}[language=SQL, caption=Wyszukiwanie wolnych pokoi w przedziale terminowym]
+SELECT p.id_pokoju, p.numer_pokoju, tp.nazwa, p.cena_za_dobe
+FROM pokoj p
+JOIN typ_pokoju tp ON p.id_typu = tp.id_typu
+WHERE p.status = 'DOSTĘPNY'
+  AND p.id_pokoju NOT IN (
+      SELECT r.id_pokoju FROM rezerwacja r
+      WHERE r.status = 'AKTYWNA'
+        AND (r.data_od < :data_do AND r.data_do > :data_od)
+  );
+\end{lstlisting}
+
+\newpage
+
+% ==============================================================================
+% CZĘŚĆ IV: PROJEKT FUNKCJONALNY
+% ==============================================================================
+\section{Część IV: Projekt funkcjonalny}
+
+\subsection{12. Formularze}
+Aplikacja została wyposażona w dedykowane formularze CRUD dla wszystkich tabel:
+\begin{itemize}[noitemsep]
+    \item \textbf{Zarządzanie pokojami (\texttt{RoomDialog}):} Wprowadzanie numeru pokoju, powiązanie ze standardem, cena oraz status.
+    \item \textbf{Zarządzanie standardami (\texttt{RoomTypeDialog} i \texttt{RoomTypesManagerDialog}):} Dodawanie i edycja kategorii pokoi (\texttt{typ\_pokoju}) z walidacją pojemności i blokadą usuwania kategorii używanych przez pokoje.
+    \item \textbf{Baza gości (\texttt{GuestDialog}):} Rejestracja klientów z walidacją unikalności adresu e-mail.
+    \item \textbf{Kreator rezerwacji (\texttt{BookingDialog}):} Kalendarzowy wybór terminów, selekcja pokoju z automatyczną kalkulacją kwoty oraz wielokrotny wybór zameldowanych gości z kontrolą limitu miejsc.
+    \item \textbf{Rachunki i Usługi (\texttt{InvoicesServicesView}):} Rejestracja i dopisywanie usług do trwających pobytów oraz oznaczanie rachunku jako OPŁACONY.
+\end{itemize}
+
+\subsection{13. Raporty}
+Raporty bazują bezpośrednio na trwałych \textbf{widokach SQL} utworzonych w bazie:
+\begin{enumerate}
+    \item \textbf{Widok obłożenia pokoi (\texttt{widok\_oblozenie\_pokoi}):} Wykorzystuje \texttt{COUNT}, \texttt{SUM(CASE WHEN...)} oraz \texttt{GROUP BY typ\_pokoju}.
+    \item \textbf{Widok przychodów wg standardu (\texttt{widok\_przychody\_wg\_typu\_pokoju}):} Spełnia wymóg poziomu 4.0 -- agregacje \texttt{SUM}, \texttt{AVG}, \texttt{GROUP BY} oraz klauzula \texttt{HAVING COUNT(r.id\_rezerwacji) >= 0}.
+    \item \textbf{Widok nieopłaconych rachunków (\texttt{widok\_nieoplacone\_rachunki}):} Zestawienie rezerwacji ze statusem rachunku \texttt{'NIEOPŁACONY'} posortowane malejąco po saldzie.
+    \item \textbf{Widok popularności usług (\texttt{widok\_popularnosc\_uslug}):} Agregacja \texttt{COUNT} i \texttt{SUM} z klauzulami \texttt{GROUP BY} i \texttt{HAVING}.
+\end{enumerate}
+
+\subsection{14. Ekran startowy (panel sterowania)}
+Aplikację otwiera ekran wyboru profilu (\texttt{RoleSelectionWidget}):
+\begin{itemize}[noitemsep]
+    \item \textbf{Gość (Klient):} Dostęp do oferty wolnych pokoi, kreatora nowej rezerwacji oraz spersonalizowanych zakładek \emph{Moje rezerwacje} i \emph{Moje rachunki i usługi}. W bocznym menu znajduje się selektor tożsamości gościa (\emph{Zalogowany jako:}), który automatycznie filtruje widoki pod kątem zalogowanego klienta, zapewniając pełną izolację danych i prywatność (RODO).
+    \item \textbf{Pracownik Recepcji:} Panel operacyjny -- całościowa lista pokoi, baza gości, wszystkie rezerwacje w hotelu, meldunki oraz rozliczanie rachunków.
+    \item \textbf{Kierownik Hotelu:} Pełny dostęp administracyjny -- edycja standardów (\texttt{typ\_pokoju}), zarządzanie cennikiem, analityka w panelu raportów SQL.
+\end{itemize}
+Boczny pasek nawigacyjny informuje o aktywnej tożsamości bazodanowej (np. \texttt{SQL: rola\_kierownik}).
+
+\subsection{15. Automatyzacja obsługi}
+\begin{itemize}[noitemsep]
+    \item \textbf{Wyzwalacz \texttt{trg\_auto\_rachunek\_insert}:} Samoczynnie wystawia rachunek natychmiast po zapisie nowej rezerwacji.
+    \item \textbf{Wyzwalacz \texttt{trg\_dolicz\_usluge\_insert}:} Automatycznie zwiększa kwotę rachunku po dopisaniu usługi dodatkowej.
+    \item \textbf{Wyzwalacz \texttt{trg\_limit\_osob\_pokoju\_insert}:} Weryfikuje pojemność pokoju i blokuje nadmierną liczbę osób.
+    \item \textbf{Przycisk szybkiego dodawania standardu:} W formularzu dodawania pokoju przycisk \texttt{➕ Nowy typ} pozwala zdefiniować nową kategorię bez przerywania pracy.
+\end{itemize}
+
+\newpage
+
+% ==============================================================================
+% CZĘŚĆ V: DOKUMENTACJA
+% ==============================================================================
+\section{Część V: Dokumentacja}
+
+\subsection{16. Wprowadzanie danych}
+Dane trafiają do bazy trzema niezależnymi ścieżkami:
+\begin{enumerate}[noitemsep]
+    \item \textbf{Wprowadzanie interaktywne:} Poprzez formularze aplikacji okienkowej z walidacją typów danych w kontrolkach PyQt5.
+    \item \textbf{Zasilenie początkowe:} Skrypt \texttt{sql/sample\_data.sql} wczytywany automatycznie przy tworzeniu bazy.
+    \item \textbf{Generowanie automatyczne (Triggery):} Rekordy rachunków tworzone wewnątrz transakcji bazy danych.
+\end{enumerate}
+
+\subsection{17. Dokumentacja użytkownika}
+\begin{enumerate}
+    \item \textbf{Krok 1 (Start):} Uruchom aplikację: \texttt{python src/main.py}.
+    \item \textbf{Krok 2 (Wybór roli):} Kliknij kafelek reprezentujący Twoją rolę:
+    \begin{itemize}
+        \item Wybierając profil \emph{Gość}, na pasku bocznym możesz wybrać swoje konto (np. \emph{Jan Kowalski}). Aplikacja wyświetli wyłącznie Twoje rezerwacje i rachunki.
+        \item Wybierając profil \emph{Recepcja} lub \emph{Kierownik}, uzyskujesz dostęp do danych całego obiektu.
+    \end{itemize}
+    \item \textbf{Krok 3 (Rezerwacja):} Przejdź do zakładki \emph{Rezerwacje} $\to$ \emph{Nowa rezerwacja}. Wybierz daty w kalendarzu, zaznacz wolny pokój oraz wskaż gości z listy. Kliknij \emph{Zarezerwuj}.
+    \item \textbf{Krok 4 (Meldunek):} Zaznacz aktywną rezerwację i kliknij \emph{Zamelduj} (status pokoju zmieni się na \texttt{ZAJĘTY}).
+    \item \textbf{Krok 5 (Usługi i Rachunki):} W zakładce \emph{Rachunki i Usługi} zaznacz rezerwację i kliknij \emph{Dopisz usługę}. Kwota do zapłaty zaktualizuje się automatycznie. Kliknij \emph{Oznacz jako OPŁACONY} po otrzymaniu płatności.
+    \item \textbf{Krok 6 (Raporty):} Będąc w profilu Kierownika, otwórz \emph{Raporty i Finanse} i wybierz zestawienie z listy.
+    \item \textbf{Krok 7 (Weryfikacja testami):} Aby uruchomić automatyczny zestaw testów jednostkowych i integracyjnych, wykonaj: \texttt{python tests/run\_tests.py}.
+\end{enumerate}
+
+\subsection{18. Dokumentacja techniczna}
+\paragraph{Struktura plików projektu:}
+\begin{itemize}[noitemsep]
+    \item \texttt{sql/schema.sql} -- Tworzenie tabel, kluczy i ograniczeń integralności (DDL).
+    \item \texttt{sql/sample\_data.sql} -- Przykładowe dane początkowe (DML).
+    \item \texttt{sql/views.sql} -- Definicje 4 widoków analitycznych z \texttt{GROUP BY} i \texttt{HAVING} (DDL).
+    \item \texttt{sql/triggers.sql} -- Wyzwalacze integralności i automatyzacji finansowej.
+    \item \texttt{sql/roles.sql} -- Definicje ról i uprawnień bazodanowych (\texttt{GRANT/REVOKE}, DCL).
+    \item \texttt{src/config.py} -- Konfiguracja parametrów bazy i ścieżek projektu.
+    \item \texttt{src/db.py} -- Warstwa dostępu do danych (DAO), obsługa sesji ról bazodanowych.
+    \item \texttt{src/main.py} -- Główny punkt wejścia do aplikacji desktopowej.
+    \item \texttt{src/ui/} -- Moduły interfejsu graficznego (PyQt5).
+    \item \texttt{tests/run\_tests.py} -- Skrypt uruchamiający zestaw testów projektu.
+    \item \texttt{tests/test\_unit.py} -- Testy jednostkowe kalkulacji i walidacji danych.
+    \item \texttt{tests/test\_integration.py} -- Testy integracyjne bazy danych (tabele, widoki, wyzwalacze, izolacja danych).
+    \item \texttt{docs/dokumentacja.tex} -- Źródło niniejszej dokumentacji w systemie \LaTeX.
+    \item \texttt{docs/schemat\_ERD.png} -- Graficzny diagram ERD relacyjnej bazy danych.
+\end{itemize}
+
+\paragraph{Wymagania środowiskowe:}
+Python 3.10+, biblioteki z \texttt{requirements.txt}: \texttt{PyQt5}, \texttt{psycopg2-binary}, \texttt{pandas}.
+
+\subsection{19. Literatura i źródła}
+\begin{enumerate}
+    \item Jakub Wójcik, \emph{Materiały do wykładów i laboratoriów z przedmiotu Bazy Danych 1}, Wydział Fizyki i Informatyki Stosowanej AGH, Kraków 2026.
+    \item Oficjalna dokumentacja silnika PostgreSQL 16: \url{https://www.postgresql.org/docs/}
+    \item Oficjalna dokumentacja silnika SQLite: \url{https://www.sqlite.org/docs.html}
+    \item Oficjalna dokumentacja biblioteki PyQt5: \url{https://www.riverbankcomputing.com/static/Docs/PyQt5/}
+    \item \textbf{Wykorzystanie narzędzi AI:} W trakcie prac korzystano z asystenta sztucznej inteligencji (Gemini / Antigravity) w celach audytu zgodności projektu z regulaminem oceny, asysty przy normalizacji schematu bazy danych do 3NF/BCNF oraz weryfikacji składniowej wyzwalaczy i szablonu \LaTeX.
+\end{enumerate}
+
+\end{document}

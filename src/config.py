@@ -9,6 +9,28 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SQLITE_DB_PATH = os.path.join(BASE_DIR, "hotel.db")
 SCHEMA_SQL_PATH = os.path.join(BASE_DIR, "sql", "schema.sql")
 SAMPLE_DATA_SQL_PATH = os.path.join(BASE_DIR, "sql", "sample_data.sql")
+VIEWS_SQL_PATH = os.path.join(BASE_DIR, "sql", "views.sql")
+TRIGGERS_SQL_PATH = os.path.join(BASE_DIR, "sql", "triggers.sql")
+ROLES_SQL_PATH = os.path.join(BASE_DIR, "sql", "roles.sql")
+
+# ==============================================================================
+# POŚWIADCZENIA RÓL W BAZIE POSTGRESQL (Wymóg 12 - Poziom 5.0)
+# Aplikacja łączy się jako dany użytkownik bazodanowy z jego uprawnieniami
+# ==============================================================================
+ROLES_CREDENTIALS = {
+    "GOSC": {
+        "user": "rola_klient",
+        "password": "klient123"
+    },
+    "RECEPCJA": {
+        "user": "rola_recepcja",
+        "password": "recepcja123"
+    },
+    "KIEROWNIK": {
+        "user": "rola_kierownik",
+        "password": "kierownik123"
+    }
+}
 
 # ==============================================================================
 # PRZEŁĄCZNIK SILNIKA BAZY DANYCH

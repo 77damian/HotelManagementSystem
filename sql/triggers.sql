@@ -1,5 +1,6 @@
--- double booking 
-CREATE TRIGGER trg_blokada_kolizji_rezerwacji_insert
+-- 1. Blokada kolizji rezerwacji (Double-booking) przy INSERT
+
+CREATE TRIGGER IF NOT EXISTS trg_blokada_kolizji_rezerwacji_insert
 BEFORE INSERT ON rezerwacja
 WHEN NEW.status = 'AKTYWNA' AND EXISTS (
     SELECT 1 FROM rezerwacja
@@ -11,14 +12,26 @@ BEGIN
     SELECT RAISE(ABORT, 'Błąd: Ten pokój jest już zajęty w wybranym terminie!');
 END;
 
--- wywolanie
-INSERT INTO rezerwacja (id_pokoju, data_od, data_do, status, wartosc)
-VALUES (2, '2026-06-12', '2026-06-14', 'AKTYWNA', 560.00);
+
+-- 2. Blokada kolizji rezerwacji przy UPDATE terminu lub pokoju
+
+CREATE TRIGGER IF NOT EXISTS trg_blokada_kolizji_rezerwacji_update
+BEFORE UPDATE OF data_od, data_do, id_pokoju, status ON rezerwacja
+WHEN NEW.status = 'AKTYWNA' AND EXISTS (
+    SELECT 1 FROM rezerwacja
+    WHERE id_pokoju = NEW.id_pokoju
+      AND id_rezerwacji != NEW.id_rezerwacji
+      AND status = 'AKTYWNA'
+      AND (NEW.data_od < data_do AND NEW.data_do > data_od)
+)
+BEGIN
+    SELECT RAISE(ABORT, 'Błąd: Ten pokój jest już zajęty w wybranym terminie!');
+END;
 
 
+-- 3. Zakaz rezerwacji pokoju wyłączonego z użytku (status W_NAPRAWIE)
 
--- proba rezerwacji pokoju ktorego status to "W_NAPRAWIE"
-CREATE TRIGGER trg_zakaz_w_naprawie_insert
+CREATE TRIGGER IF NOT EXISTS trg_zakaz_w_naprawie_insert
 BEFORE INSERT ON rezerwacja
 WHEN NEW.status = 'AKTYWNA' AND (
     SELECT status FROM pokoj WHERE id_pokoju = NEW.id_pokoju
@@ -26,17 +39,11 @@ WHEN NEW.status = 'AKTYWNA' AND (
 BEGIN
     SELECT RAISE(ABORT, 'Błąd: Nie można zarezerwować pokoju o statusie W_NAPRAWIE!');
 END;
-UPDATE pokoj SET status = 'W_NAPRAWIE' WHERE id_pokoju = 1
-
--- wywolanie
-UPDATE pokoj SET status = 'W_NAPRAWIE' WHERE id_pokoju = 1;
-INSERT INTO rezerwacja (id_pokoju, data_od, data_do, status, wartosc)
-VALUES (1, '2026-07-01', '2026-07-05', 'AKTYWNA', 640.00);
 
 
+-- 4. Ochrona przed overbookingiem (limit gości w pokoju)
 
--- overbooking 
-CREATE TRIGGER trg_limit_osob_pokoju_insert
+CREATE TRIGGER IF NOT EXISTS trg_limit_osob_pokoju_insert
 BEFORE INSERT ON rezerwacja_gosc
 WHEN (
     SELECT COUNT(*) FROM rezerwacja_gosc WHERE id_rezerwacji = NEW.id_rezerwacji
@@ -48,43 +55,23 @@ WHEN (
     WHERE r.id_rezerwacji = NEW.id_rezerwacji
 )
 BEGIN
-    SELECT RAISE(ABORT, 'Błąd: Przekroczono maksymalną pojemność pokoju!');
+    SELECT RAISE(ABORT, 'Błąd: Przekroczono maksymalną pojemność pokoju dla wybranego typu!');
 END;
 
--- wywolanie
-UPDATE pokoj SET status = 'DOSTĘPNY' WHERE id_pokoju = 1;
 
-INSERT INTO rezerwacja (id_pokoju, data_od, data_do, status, wartosc)
-VALUES (1, '2026-08-01', '2026-08-03', 'AKTYWNA', 320.00);
+-- 5. Automatyczne wystawianie rachunku po utworzeniu rezerwacji
 
-INSERT INTO rezerwacja_gosc (id_rezerwacji, id_goscia)
-VALUES ((SELECT MAX(id_rezerwacji) FROM rezerwacja), 1);
-
--- Próba dopisania DRUGIEGO gościa do pokoju jednoosobowego:
-INSERT INTO rezerwacja_gosc (id_rezerwacji, id_goscia)
-VALUES ((SELECT MAX(id_rezerwacji) FROM rezerwacja), 2);
-
-
--- automatyczne tworzenie rachunku po rezerwacji z poziomu bazy
-CREATE TRIGGER trg_auto_rachunek_insert
+CREATE TRIGGER IF NOT EXISTS trg_auto_rachunek_insert
 AFTER INSERT ON rezerwacja
 BEGIN
     INSERT INTO rachunek (id_rezerwacji, kwota_calkowita, status_platnosci)
     VALUES (NEW.id_rezerwacji, NEW.wartosc, 'NIEOPŁACONY');
 END;
 
--- wywolanie
-INSERT INTO rezerwacja (id_pokoju, data_od, data_do, status, wartosc)
-VALUES (2, '2026-09-01', '2026-09-04', 'AKTYWNA', 840.00);
 
-SELECT id_rachunku, id_rezerwacji, kwota_calkowita, status_platnosci
-FROM rachunek 
-WHERE id_rezerwacji = (SELECT MAX(id_rezerwacji) FROM rezerwacja);
+-- 6. Automatyczne doliczanie ceny usługi dodatkowej do rachunku
 
-
-
--- automatyczne doliczenie ceny doadanej uslugi do rachunku z poziomu bazy
-CREATE TRIGGER trg_dolicz_usluge_insert
+CREATE TRIGGER IF NOT EXISTS trg_dolicz_usluge_insert
 AFTER INSERT ON rezerwacja_usluga
 BEGIN
     UPDATE rachunek
@@ -92,14 +79,25 @@ BEGIN
     WHERE id_rezerwacji = NEW.id_rezerwacji;
 END;
 
--- wywolanie
-INSERT INTO rezerwacja_usluga (id_rezerwacji, id_uslugi)
-VALUES ((SELECT MAX(id_rezerwacji) FROM rezerwacja), 3);
 
-SELECT 
-    r.id_rezerwacji,
-    r.wartosc AS cena_samego_pokoju,
-    rach.kwota_calkowita AS do_zaplaty_lacznie
-FROM rezerwacja r
-JOIN rachunek rach ON r.id_rezerwacji = rach.id_rezerwacji
-WHERE r.id_rezerwacji = (SELECT MAX(id_rezerwacji) FROM rezerwacja);
+-- 7. Automatyczne odliczanie kwoty z rachunku w razie usunięcia usługi
+
+CREATE TRIGGER IF NOT EXISTS trg_odlicz_usluge_delete
+AFTER DELETE ON rezerwacja_usluga
+BEGIN
+    UPDATE rachunek
+    SET kwota_calkowita = kwota_calkowita - (SELECT cena FROM usluga WHERE id_uslugi = OLD.id_uslugi)
+    WHERE id_rezerwacji = OLD.id_rezerwacji;
+END;
+
+
+-- 8. Automatyczna zmiana statusu rachunku na ANULOWANY przy anulowaniu rezerwacji
+
+CREATE TRIGGER IF NOT EXISTS trg_anuluj_rachunek_update
+AFTER UPDATE OF status ON rezerwacja
+WHEN NEW.status = 'ANULOWANA'
+BEGIN
+    UPDATE rachunek
+    SET status_platnosci = 'ANULOWANY'
+    WHERE id_rezerwacji = NEW.id_rezerwacji;
+END;
