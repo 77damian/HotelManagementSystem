@@ -12,8 +12,8 @@ SELECT
             SELECT 1 FROM rezerwacja r 
             WHERE r.id_pokoju = p.id_pokoju 
               AND r.status = 'AKTYWNA' 
-              AND DATE('now') >= r.data_od 
-              AND DATE('now') < r.data_do
+              AND CURRENT_DATE >= r.data_od 
+              AND CURRENT_DATE < r.data_do
         ) THEN 0 
         ELSE 1 
     END), 0) AS dostepne,
@@ -22,8 +22,8 @@ SELECT
             SELECT 1 FROM rezerwacja r 
             WHERE r.id_pokoju = p.id_pokoju 
               AND r.status = 'AKTYWNA' 
-              AND DATE('now') >= r.data_od 
-              AND DATE('now') < r.data_do
+              AND CURRENT_DATE >= r.data_od 
+              AND CURRENT_DATE < r.data_do
         ) THEN 1 
         ELSE 0 
     END), 0) AS zajete,

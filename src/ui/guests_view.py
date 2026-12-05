@@ -98,7 +98,7 @@ class GuestDialog(QDialog):
             self.accept()
         except Exception as e:
             error_msg = str(e)
-            if "UNIQUE constraint failed: gosc.email" in error_msg or "gosc_email_key" in error_msg:
+            if "gosc_email_key" in error_msg:
                 QMessageBox.critical(self, "Błąd", "Podany adres e-mail jest już przypisany do innego gościa!")
             else:
                 QMessageBox.critical(self, "Błąd bazy danych", f"Nie udało się zapisać gościa:\n{error_msg}")
@@ -165,7 +165,7 @@ class GuestsView(QWidget):
             query = """
                 SELECT id_goscia, imie, nazwisko, email, telefon
                 FROM gosc
-                WHERE imie LIKE %s OR nazwisko LIKE %s OR email LIKE %s OR telefon LIKE %s
+                WHERE imie ILIKE %s OR nazwisko ILIKE %s OR email ILIKE %s OR telefon ILIKE %s
                 ORDER BY nazwisko, imie
             """
             pattern = f"%{search_text}%"

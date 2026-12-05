@@ -1,12 +1,15 @@
 import os
+from dotenv import load_dotenv
 
 # ==============================================================================
 # ŚCIEŻKI DO KATALOGÓW I PLIKÓW PROJEKTU
 # ==============================================================================
-# Katalog główny repozytorium 
+# Katalog główny repozytorium
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-SQLITE_DB_PATH = os.path.join(BASE_DIR, "hotel.db")
+# Załadowanie zmiennych środowiskowych z pliku .env
+load_dotenv(os.path.join(BASE_DIR, ".env"))
+
 SCHEMA_SQL_PATH = os.path.join(BASE_DIR, "sql", "schema.sql")
 SAMPLE_DATA_SQL_PATH = os.path.join(BASE_DIR, "sql", "sample_data.sql")
 VIEWS_SQL_PATH = os.path.join(BASE_DIR, "sql", "views.sql")
@@ -19,35 +22,27 @@ ROLES_SQL_PATH = os.path.join(BASE_DIR, "sql", "roles.sql")
 # ==============================================================================
 ROLES_CREDENTIALS = {
     "GOSC": {
-        "user": "rola_klient",
-        "password": "klient123"
+        "user": os.getenv("PG_ROLE_GOSC_USER", "rola_klient"),
+        "password": os.getenv("PG_ROLE_GOSC_PASSWORD", "klient123"),
     },
     "RECEPCJA": {
-        "user": "rola_recepcja",
-        "password": "recepcja123"
+        "user": os.getenv("PG_ROLE_RECEPCJA_USER", "rola_recepcja"),
+        "password": os.getenv("PG_ROLE_RECEPCJA_PASSWORD", "recepcja123"),
     },
     "KIEROWNIK": {
-        "user": "rola_kierownik",
-        "password": "kierownik123"
-    }
+        "user": os.getenv("PG_ROLE_KIEROWNIK_USER", "rola_kierownik"),
+        "password": os.getenv("PG_ROLE_KIEROWNIK_PASSWORD", "kierownik123"),
+    },
 }
 
 # ==============================================================================
-# PRZEŁĄCZNIK SILNIKA BAZY DANYCH
-# True  -> Lokalny plik SQLite (hotel.db) - do testów bez instalacji serwera
-# False -> PostgreSQL - docelowy silnik na zaliczenie u prowadzącego
-# ==============================================================================
-USE_SQLITE = os.getenv("USE_SQLITE", "True").lower() in ("true", "1", "t")
-
-# ==============================================================================
 # KONFIGURACJA POSTGRESQL
-# Odczytuje wartości ze zmiennych środowiskowych systemu (lub pliku .env),
-# a jeśli ich nie ma, używa podanych wartości domyślnych.
+# Odczytuje wartości ze zmiennych środowiskowych systemu / pliku .env.
 # ==============================================================================
 PG_CONFIG = {
     "dbname": os.getenv("PG_DB", "hotel_db"),
     "user": os.getenv("PG_USER", "postgres"),
     "password": os.getenv("PG_PASSWORD", "postgres"),
     "host": os.getenv("PG_HOST", "localhost"),
-    "port": int(os.getenv("PG_PORT", 5432))
+    "port": int(os.getenv("PG_PORT", "5432")),
 }

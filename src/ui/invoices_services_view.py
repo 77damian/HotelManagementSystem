@@ -116,7 +116,7 @@ class AddServiceToBookingDialog(QDialog):
             cur = conn.cursor()
             # 1. Zapis powiązania (wyzwalacz trg_dolicz_usluge_insert w bazie automatycznie zwiększa kwotę rachunku)
             cur.execute(
-                "INSERT INTO rezerwacja_usluga (id_rezerwacji, id_uslugi) VALUES (?, ?)",
+                "INSERT INTO rezerwacja_usluga (id_rezerwacji, id_uslugi) VALUES (%s, %s)",
                 (booking_id, service_id)
             )
 
@@ -250,13 +250,13 @@ class InvoicesServicesView(QWidget):
                 rach.kwota_calkowita,
                 rach.status_platnosci,
                 (
-                    SELECT GROUP_CONCAT(g.nazwisko || ' ' || g.imie, ', ')
+                    SELECT STRING_AGG(g.nazwisko || ' ' || g.imie, ', ')
                     FROM rezerwacja_gosc rg
                     JOIN gosc g ON rg.id_goscia = g.id_goscia
                     WHERE rg.id_rezerwacji = rach.id_rezerwacji
                 ) AS goscie,
                 (
-                    SELECT GROUP_CONCAT(u.nazwa_uslugi || ' (' || u.cena || ' zł)', ', ')
+                    SELECT STRING_AGG(u.nazwa_uslugi || ' (' || u.cena || ' zł)', ', ')
                     FROM rezerwacja_usluga ru
                     JOIN usluga u ON ru.id_uslugi = u.id_uslugi
                     WHERE ru.id_rezerwacji = rach.id_rezerwacji

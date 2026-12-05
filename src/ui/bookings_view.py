@@ -179,8 +179,8 @@ class BookingDialog(QDialog):
             # 1. Sprawdzenie kolizji wewnątrz transakcji
             check_query = """
                 SELECT id_rezerwacji FROM rezerwacja
-                WHERE id_pokoju = ? AND status = 'AKTYWNA'
-                  AND NOT (data_do <= ? OR data_od >= ?)
+                WHERE id_pokoju = %s AND status = 'AKTYWNA'
+                  AND NOT (data_do <= %s OR data_od >= %s)
             """
             cur.execute(check_query, (room_id, d_from, d_to))
             if cur.fetchone():
@@ -191,23 +191,24 @@ class BookingDialog(QDialog):
             # 2. Wstawienie rezerwacji
             insert_res_query = """
                 INSERT INTO rezerwacja (id_pokoju, data_od, data_do, status, wartosc)
-                VALUES (?, ?, ?, 'AKTYWNA', ?)
+                VALUES (%s, %s, %s, 'AKTYWNA', %s)
+                RETURNING id_rezerwacji
             """
             cur.execute(insert_res_query, (room_id, d_from, d_to, total_price))
-            new_booking_id = cur.lastrowid
+            new_booking_id = cur.fetchone()["id_rezerwacji"]
 
             # 3. Wstawienie gości do rezerwacja_gosc (relacja N:M)
             for guest_id in selected_guest_ids:
                 cur.execute(
-                    "INSERT INTO rezerwacja_gosc (id_rezerwacji, id_goscia) VALUES (?, ?)",
+                    "INSERT INTO rezerwacja_gosc (id_rezerwacji, id_goscia) VALUES (%s, %s)",
                     (new_booking_id, guest_id)
                 )
 
             # 4. Sprawdzenie, czy rachunek już powstał z triggera; jeśli nie - wstawienie go
-            cur.execute("SELECT id_rachunku FROM rachunek WHERE id_rezerwacji = ?", (new_booking_id,))
+            cur.execute("SELECT id_rachunku FROM rachunek WHERE id_rezerwacji = %s", (new_booking_id,))
             if not cur.fetchone():
                 cur.execute(
-                    "INSERT INTO rachunek (id_rezerwacji, kwota_calkowita, status_platnosci) VALUES (?, ?, 'NIEOPŁACONY')",
+                    "INSERT INTO rachunek (id_rezerwacji, kwota_calkowita, status_platnosci) VALUES (%s, %s, 'NIEOPŁACONY')",
                     (new_booking_id, total_price)
                 )
 
@@ -300,7 +301,7 @@ class BookingsView(QWidget):
                 r.data_do,
                 r.wartosc,
                 r.status,
-                GROUP_CONCAT(g.nazwisko || ' ' || g.imie, ', ') AS lista_gosci
+                STRING_AGG(g.nazwisko || ' ' || g.imie, ', ') AS lista_gosci
             FROM rezerwacja r
             JOIN pokoj p ON r.id_pokoju = p.id_pokoju
             JOIN typ_pokoju tp ON p.id_typu = tp.id_typu
@@ -321,7 +322,7 @@ class BookingsView(QWidget):
             params.append(self.guest_id)
 
         where_clause = f" WHERE {' AND '.join(conditions)}" if conditions else ""
-        query = base_query + where_clause + " GROUP BY r.id_rezerwacji ORDER BY r.data_od DESC"
+        query = base_query + where_clause + " GROUP BY r.id_rezerwacji, r.id_pokoju, p.numer_pokoju, tp.nazwa, r.data_od, r.data_do, r.wartosc, r.status ORDER BY r.data_od DESC"
         bookings = fetch_all(query, tuple(params) if params else None)
 
         self.table.setRowCount(len(bookings))

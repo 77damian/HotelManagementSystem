@@ -356,8 +356,8 @@ class RoomsView(QWidget):
                            SELECT 1 FROM rezerwacja r 
                            WHERE r.id_pokoju = p.id_pokoju 
                              AND r.status = 'AKTYWNA' 
-                             AND DATE('now') >= r.data_od 
-                             AND DATE('now') < r.data_do
+                             AND CURRENT_DATE >= r.data_od 
+                             AND CURRENT_DATE < r.data_do
                        ) THEN 'ZAJĘTY'
                        ELSE 'DOSTĘPNY'
                    END AS status
