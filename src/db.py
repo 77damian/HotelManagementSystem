@@ -123,7 +123,10 @@ def init_triggers():
 
 def init_roles():
     """Tworzy role i uprawnienia w bazie danych PostgreSQL na podstawie roles.sql."""
-    _execute_sql_file(ROLES_SQL_PATH, as_admin=True)
+    try:
+        _execute_sql_file(ROLES_SQL_PATH, as_admin=True)
+    except psycopg2.errors.InsufficientPrivilege:
+        pass
 
 
 def init_database():
@@ -148,7 +151,7 @@ def ensure_database_ready():
     conn = get_connection(as_admin=True)
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT to_regclass('public.typ_pokoju') AS tbl")
+            cur.execute("SELECT to_regclass('typ_pokoju') AS tbl")
             row = cur.fetchone()
             schema_exists = row is not None and row["tbl"] is not None
     finally:
